@@ -1,0 +1,69 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "alembic-drift-guard"
+version = "0.1.0"
+description = "Detect schema drift between SQLAlchemy models, Alembic migrations, and PostgreSQL databases."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+keywords = [
+    "alembic",
+    "sqlalchemy",
+    "postgresql",
+    "schema-drift",
+    "database",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: AsyncIO",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+dependencies = [
+    "SQLAlchemy>=2.0,<3.0",
+    "alembic>=1.13",
+    "typer>=0.12",
+    "rich>=13.7",
+    "psycopg[binary]>=3.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-cov>=5.0",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "build>=1.2",
+]
+
+[project.scripts]
+alembic-drift-guard = "alembic_drift_guard.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/alembic_drift_guard"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 88
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.coverage.run]
+branch = true
+source = ["alembic_drift_guard"]
+
+[tool.coverage.report]
+show_missing = true
+fail_under = 80
