@@ -1,12 +1,18 @@
 from __future__ import annotations
 
 import importlib
+from pathlib import Path
 
 import typer
 from rich.console import Console
+from rich.panel import Panel
 from rich.table import Table
 from sqlalchemy import MetaData, create_engine
 
+from alembic_drift_guard.alembic_inspector import (
+    MigrationState,
+    inspect_alembic_state,
+)
 from alembic_drift_guard.comparators.schema_comparator import (
     DriftReport,
     compare_schemas,
@@ -62,6 +68,28 @@ def _render_report(report: DriftReport) -> None:
     )
 
 
+def _render_migration_state(state: MigrationState) -> None:
+    table = Table.grid(padding=(0, 1))
+    table.add_column(style="bold")
+    table.add_column()
+    table.add_row("script_heads", str(state.script_heads))
+    table.add_row("database_revisions", str(state.database_revisions))
+
+    status = (
+        "[bold green]Yes[/bold green]"
+        if state.is_up_to_date
+        else "[bold red]No[/bold red]"
+    )
+    table.add_row("up_to_date", status)
+
+    console.print(Panel(table, title="Alembic Migration State"))
+    if state.has_multiple_heads:
+        console.print(
+            "[bold yellow]Warning:[/bold yellow] "
+            "multiple Alembic script heads detected."
+        )
+
+
 @app.command()
 def check(
     database_url: str = typer.Option(
@@ -80,6 +108,11 @@ def check(
         "--schema",
         help="Optional database schema name (e.g. 'public').",
     ),
+    alembic_ini: Path | None = typer.Option(  # noqa: B008
+        None,
+        "--alembic-ini",
+        help="Path to alembic.ini to verify migration heads.",
+    ),
 ) -> None:
     """Compare SQLAlchemy ORM metadata against a live database schema."""
     orm_metadata = _load_metadata(metadata)
@@ -94,5 +127,21 @@ def check(
     report = compare_schemas(orm_schema, db_schema)
     _render_report(report)
 
-    if report.has_drift:
+    migration_state: MigrationState | None = None
+    if alembic_ini is not None:
+        try:
+            migration_state = inspect_alembic_state(
+                alembic_ini_path=alembic_ini,
+                database_url=database_url,
+                schema=schema,
+            )
+        except FileNotFoundError as exc:
+            console.print(f"[bold red]Error:[/bold red] {exc}")
+            raise typer.Exit(code=2) from exc
+
+        _render_migration_state(migration_state)
+
+    if report.has_drift or (
+        migration_state is not None and not migration_state.is_up_to_date
+    ):
         raise typer.Exit(code=1)

@@ -18,6 +18,7 @@ def test_inspect_empty_database() -> None:
     engine = create_engine("sqlite:///:memory:")
     schema = inspect_database(engine)
     assert schema.tables == {}
+    engine.dispose()
 
 
 def test_inspect_database_tables_keys_indexes_and_constraints() -> None:
@@ -76,3 +77,4 @@ def test_inspect_database_tables_keys_indexes_and_constraints() -> None:
     assert idx.name == "ix_employee_email"
     assert idx.columns == ("email",)
     assert idx.unique is True
+    engine.dispose()
